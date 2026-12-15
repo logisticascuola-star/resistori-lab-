@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Resistori Lab V2</title>
+<style>
+:root{color-scheme:light;--ink:#17212b;--muted:#607080;--line:#d6dee6;--blue:#1769aa;--panel:#f4f7fa}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:#eaf0f5}header{background:#17324d;color:white;padding:22px max(20px,calc((100% - 1050px)/2))}header h1{margin:0 0 5px}header p{margin:0;color:#d5e5f3}main{max-width:1050px;margin:24px auto;padding:0 16px 36px;display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 4px 14px #18334b0b}h2{font-size:1.15rem;margin:0 0 16px}.field{margin:14px 0}label{display:flex;justify-content:space-between;gap:12px;font-weight:650;margin-bottom:7px}output{color:var(--blue)}input[type=range]{width:100%;accent-color:var(--blue)}input[type=number]{width:130px;padding:9px;border:1px solid #bdc9d4;border-radius:8px;font:inherit}.resistors{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.resistor{background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:10px}.resistor strong{display:block;margin-bottom:8px}.mode{display:flex;gap:10px;flex-wrap:wrap}.mode label{align-items:center;justify-content:flex-start;background:var(--panel);border:1px solid var(--line);padding:10px 12px;border-radius:9px;margin:0;cursor:pointer}.mode input,.checkrow input{accent-color:var(--blue)}.checkrow{display:flex;align-items:center;gap:9px;margin:12px 0;font-weight:600}.checkrow label{margin:0;display:block}.result{background:#edf6ff;border:1px solid #c9e2f8;border-radius:11px;padding:14px;margin:10px 0}.big{font-size:1.65rem;font-weight:750;color:#12558c}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{padding:12px;border:1px solid var(--line);border-radius:10px}.metric small{display:block;color:var(--muted);margin-bottom:5px}.metric strong{font-size:1.2rem}.explain,.note{color:var(--muted);font-size:.9rem;line-height:1.5}.circuit{margin-top:16px;padding:14px;border:1px dashed #b8c8d6;border-radius:10px;background:#fbfdff}.circuit svg{width:100%;height:auto;display:block}@media(max-width:760px){main{grid-template-columns:1fr}.resistors{grid-template-columns:1fr}}
+</style></head>
+<body><header><h1>Resistori Lab</h1><p>Banco virtuale di elettrotecnica · Versione 2 — configurazione flessibile</p></header>
+<main><section class="card"><h2>1. Imposta il circuito</h2>
+<div class="field"><label for="voltage">Alimentazione continua <output id="vOut">12 V</output></label><input id="voltage" type="range" min="1" max="500" step="1" value="12"></div>
+<div class="field"><label>Collegamento</label><div class="mode"><label><input type="radio" name="mode" value="series" checked> Serie</label><label><input type="radio" name="mode" value="parallel"> Parallelo</label></div></div>
+<div class="field"><label>Valori dei resistori (minimo 1 Ω)</label><div class="resistors">
+<div class="resistor"><strong>R₁</strong><input id="r1" type="number" min="1" max="1000000" step="1" value="100"> Ω</div>
+<div class="resistor"><strong>R₂</strong><input id="r2" type="number" min="1" max="1000000" step="1" value="220"> Ω</div>
+<div class="resistor"><strong>R₃</strong><input id="r3" type="number" min="1" max="1000000" step="1" value="330"> Ω</div></div>
+<div class="checkrow"><input id="useR2" type="checkbox" checked><label for="useR2">Utilizza R₂</label></div><div class="checkrow"><input id="useR3" type="checkbox" checked><label for="useR3">Utilizza R₃</label></div>
+<p class="note">R₁ è sempre presente. Disattiva R₂ o R₃ quando usi solo uno o due resistori: quelli esclusi non vengono conteggiati e non assumono 0 Ω.</p></div>
+<div class="circuit"><strong id="diagramTitle">Schema concettuale — collegamento in serie</strong><svg id="diagram" viewBox="0 0 600 125" role="img" aria-label="Schema elettrico semplificato"></svg></div>
+<p class="note">Modello ideale: non considera tolleranza, potenza nominale o resistenza interna dell’alimentatore. 500 V sono per simulazione didattica: nei circuiti reali tensioni elevate sono pericolose.</p>
+</section>
+<section class="card"><h2>2. Risultati della simulazione</h2><div class="result"><div>Resistenza equivalente</div><div class="big" id="req">650 Ω</div></div>
+<div class="grid2"><div class="metric"><small>Corrente totale</small><strong id="itot">18,46 mA</strong></div><div class="metric"><small>Tensione alimentatore</small><strong id="vsrc">12 V</strong></div><div class="metric"><small>Potenza totale</small><strong id="power">0,222 W</strong></div><div class="metric"><small>Configurazione</small><strong id="config">Serie</strong></div></div>
+<h2 style="margin-top:22px">3. Valori per resistore attivo</h2><div id="perResistor"></div><p class="explain" id="formula"></p></section></main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=(n,d=2)=>Number(n).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ohms=n=>n>=1000?`${fmt(n/1000,3)} kΩ`:`${fmt(n,2)} Ω`;
+const amps=n=>n>=1?`${fmt(n,3)} A`:n>=.001?`${fmt(n*1000,2)} mA`:`${fmt(n*1e6,1)} µA`;
+function calculate(){
+ const V=Number($('voltage').value), mode=document.querySelector('input[name="mode"]:checked').value;
+ const all=[{id:'r1',name:'R₁',active:true},{id:'r2',name:'R₂',active:$('useR2').checked},{id:'r3',name:'R₃',active:$('useR3').checked}];
+ const active=all.filter(x=>x.active).map(x=>({...x,r:Math.max(1,Number($(x.id).value)||1)})), R=active.map(x=>x.r);
+ const Req=mode==='series'?R.reduce((a,b)=>a+b,0):1/R.reduce((a,b)=>a+1/b,0), I=V/Req;
+ $('vOut').textContent=`${fmt(V,0)} V`;$('req').textContent=ohms(Req);$('itot').textContent=amps(I);$('vsrc').textContent=`${fmt(V,2)} V`;$('power').textContent=`${fmt(V*I,3)} W`;$('config').textContent=mode==='series'?'Serie':'Parallelo';
+ $('diagramTitle').textContent=`Schema concettuale — ${mode==='series'?'serie':'parallelo'}, ${active.length} resistore/i`;
+ $('formula').textContent=mode==='series'?'Serie: la corrente è uguale in ogni resistore attivo e la tensione si ripartisce.':'Parallelo: la tensione è uguale su ogni ramo attivo e la corrente si divide.';
+ $('perResistor').innerHTML=active.map(x=>{const vr=mode==='series'?I*x.r:V, ir=mode==='series'?I:V/x.r;return `<div class="metric" style="margin:8px 0"><strong>${x.name} · ${ohms(x.r)}</strong><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:7px"><span>Tensione: <b>${fmt(vr,3)} V</b></span><span>Corrente: <b>${amps(ir)}</b></span></div></div>`}).join('');
+ drawDiagram(mode,V,active);
+}
+function drawDiagram(mode,V,active){
+ const svg=$('diagram'), n=active.length;
+ if(mode==='series'){
+  let blocks='',labels='',x=100;active.forEach(r=>{blocks+=`<rect x="${x}" y="48" width="65" height="28" rx="3" fill="#fff"/>`;labels+=`<text x="${x+32.5}" y="39">${r.name}</text>`;x+=110});
+  svg.setAttribute('viewBox',`0 0 ${Math.max(600,x+70)} 125`);
+  svg.innerHTML=`<g fill="none" stroke="#1769aa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M25 62 H70 M${x-45} 62 H575 V100 H25 V62"/><path d="M70 45 V79 M78 52 V72"/>${blocks}</g><g fill="#17212b" font-size="15" text-anchor="middle">${labels}<text x="48" y="22">${fmt(V,0)} V</text></g>`;
+ }else{
+  const xs=n===1?[300]:n===2?[200,400]:[150,300,450];let branches='',labels='';
+  active.forEach((r,i)=>{const xx=xs[i];branches+=`<path d="M${xx} 20 V38 M${xx} 87 V105"/><rect x="${xx-25}" y="38" width="50" height="49" rx="3" fill="#fff"/>`;labels+=`<text x="${xx}" y="67">${r.name}</text>`});
+  svg.setAttribute('viewBox','0 0 600 125');svg.innerHTML=`<g fill="none" stroke="#1769aa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M25 20 H575 M25 105 H575 M25 20 V105 M575 20 V105"/>${branches}</g><g fill="#17212b" font-size="15" text-anchor="middle">${labels}<text x="48" y="12">${fmt(V,0)} V</text></g>`;
+ }
+}
+$('voltage').addEventListener('input',calculate);['r1','r2','r3','useR2','useR3'].forEach(id=>$(id).addEventListener('input',calculate));document.querySelectorAll('input[name="mode"]').forEach(el=>el.addEventListener('change',calculate));calculate();
+</script></body></html>
